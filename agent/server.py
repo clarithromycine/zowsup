@@ -21,7 +21,7 @@ from contextlib import asynccontextmanager
 from typing import Optional
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketException, Depends
-from fastapi.middleware.cors import CORSMiddleware
+from starlette.requests import HTTPConnection
 from fastapi.routing import APIRouter
 
 from agent.schemas import HealthResponse
@@ -88,13 +88,14 @@ def set_agent_host(host: str) -> None:
     _agent_host = host
 
 
-def _check_rest_access_key(x_access_key: Optional[str] = Header(None)) -> None:
+def _check_rest_access_key(connection: HTTPConnection, x_access_key: Optional[str] = Header(None)) -> None:
     """FastAPI dependency: verify X-Access-Key header against configured key.
 
     Raises HTTPException(403) if the key is required but missing/wrong.
     """
-    if _access_key is None:
-        return  # Auth disabled
+    # WebSocket handlers validate the access_key query parameter separately.
+    if connection.scope["type"] == "websocket" or _access_key is None:
+        return
     if x_access_key != _access_key:
         raise HTTPException(status_code=403, detail="Invalid or missing access key")
 
@@ -111,12 +112,6 @@ async def _check_ws_access_key(
     if _access_key is None:
         return True
     return access_key == _access_key
-
-
-# ── Shared Router with auth dependency ───────────────────────────────────────
-
-# All REST API routes use this router so auth is applied uniformly.
-api_router = APIRouter(dependencies=[Depends(_check_rest_access_key)])
 
 
 # ── Lifespan ─────────────────────────────────────────────────────────────────
@@ -217,31 +212,6 @@ async def lifespan(app: FastAPI):
                 "plugin": "ai", "bot_id": "(global)", "enabled": _plugin_store.is_enabled("ai"),
                 "config": inner,
             })
-
-    from agent.api.bot_api import router as bot_router
-    from agent.api.cmd_api import router as cmd_router
-    from agent.api.msg_api import router as msg_router
-    from agent.api.log_api import router as log_router
-    from agent.api.conversation_api import router as conv_router
-    from agent.api.plugin_api import router as plugin_router
-    from agent.api.escalation_api import router as escalation_router
-    from agent.api.migrate_api import router as migrate_router
-    from agent.api.audit_api import router as audit_router
-    from agent.api.avatar_api import router as avatar_router
-    from agent.api.survey_api import router as survey_router
-    from agent.api.voip_api import router as voip_router
-    app.include_router(bot_router)
-    app.include_router(cmd_router)
-    app.include_router(msg_router)
-    app.include_router(log_router)
-    app.include_router(conv_router)
-    app.include_router(plugin_router)
-    app.include_router(escalation_router)
-    app.include_router(migrate_router)
-    app.include_router(audit_router)
-    app.include_router(avatar_router)
-    app.include_router(survey_router)
-    app.include_router(voip_router)
 
     import logging
     logging.getLogger('transitions').setLevel(logging.WARNING)
@@ -350,15 +320,6 @@ def create_app() -> FastAPI:
 
     app.openapi = _custom_openapi
 
-    # CORS: allow all origins by default (configurable later)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-
     # ── X-Request-ID + Slow Request tracking + Audit log ──
     _AUDIT_SKIP_PREFIXES = ("/api/health", "/api/audit", "/console", "/static", "/ws")
 
@@ -396,7 +357,33 @@ def create_app() -> FastAPI:
                 pass  # Never let audit logging break the request
         return response
 
-    # Health check (uses api_router for auth)
+    api_router = APIRouter(dependencies=[Depends(_check_rest_access_key)])
+    from agent.api.bot_api import router as bot_router
+    from agent.api.cmd_api import router as cmd_router
+    from agent.api.msg_api import router as msg_router
+    from agent.api.log_api import router as log_router
+    from agent.api.conversation_api import router as conv_router
+    from agent.api.plugin_api import router as plugin_router
+    from agent.api.escalation_api import router as escalation_router
+    from agent.api.migrate_api import router as migrate_router
+    from agent.api.audit_api import router as audit_router
+    from agent.api.avatar_api import router as avatar_router
+    from agent.api.survey_api import router as survey_router
+    from agent.api.voip_api import router as voip_router
+    api_router.include_router(bot_router)
+    api_router.include_router(cmd_router)
+    api_router.include_router(msg_router)
+    api_router.include_router(log_router)
+    api_router.include_router(conv_router)
+    api_router.include_router(plugin_router)
+    api_router.include_router(escalation_router)
+    api_router.include_router(migrate_router)
+    api_router.include_router(audit_router)
+    api_router.include_router(avatar_router)
+    api_router.include_router(survey_router)
+    api_router.include_router(voip_router)
+
+    # Health check
     @api_router.get("/api/health", response_model=HealthResponse)
     async def health():
         import threading

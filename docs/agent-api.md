@@ -10,8 +10,8 @@ python -m agent [--accesskey KEY] [--host 127.0.0.1] [--port 8000]
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--accesskey` | none (no auth) | When set, all endpoints require the key |
-| `--host` | `0.0.0.0` | Listen address |
+| `--accesskey` | none (no auth) | When set, REST and WebSocket API calls require the key |
+| `--host` | `127.0.0.1` | Listen address |
 | `--port` | `8000` | Listen port |
 
 ## Authentication
@@ -19,6 +19,8 @@ python -m agent [--accesskey KEY] [--host 127.0.0.1] [--port 8000]
 - **REST**: Header `X-Access-Key: <key>`
 - **WebSocket**: Query param `?access_key=<key>`
 - Auth is automatically skipped when `--accesskey` is not set.
+- For remote access, explicitly bind a reachable interface with `--host`, set `--accesskey`, and use TLS. Browser clients should use the same origin. The console shell and API documentation remain public.
+- Migration accepts account IDs beginning with a digit and containing only digits and underscores. Archives must contain only regular files and directories under that ID.
 
 ---
 
