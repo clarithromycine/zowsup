@@ -84,7 +84,7 @@ Single agent manages all bots directly. Good for single-machine deployments.
 ```
 
 ```bash
-python -m agent                    # No auth, listens on 0.0.0.0:8000
+python -m agent                    # No auth, listens on 127.0.0.1:8000
 python -m agent --accesskey mykey  # Auth required
 python -m agent --port 9090        # Custom port
 
