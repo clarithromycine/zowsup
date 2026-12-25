@@ -292,7 +292,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="Zowsup Agent",
         description="Multi-bot WhatsApp protocol management API",
-        version="0.9.0",
+        version="0.9.1",
         lifespan=lifespan,
     )
 

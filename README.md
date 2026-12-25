@@ -5,9 +5,9 @@ zowsup is a python whatsapp-protocol project based on [yowsup](https://github.co
 Since the original yowsup project has not been maintained for a long time, we forked yowsup and some associated projects(axolotl, consonance) and integrated into an All-In-One Project and keep updating with the latest version of WhatsApp.
 
 ```
-- ZOWSUP VERSION : 0.9.5
+- ZOWSUP VERSION : 0.9.1
 
-- UPDATE TIME : 2026-06-16
+- UPDATE TIME : 2026-12-25
 
 - WHATSAPP VERSION : 
     2.26.21.75(Android) 
@@ -29,7 +29,18 @@ Since the original yowsup project has not been maintained for a long time, we fo
 ## Discussion Groups
  * telegram:  [zowsup](https://t.me/+au1dTQz7jyU0YjU5)
 
-## What's New 0.9.5
+## What's New 0.9.1
+
+### Agent security update
+
+* When you set `--accesskey`, all Agent REST endpoints now require the `X-Access-Key` header. WebSocket clients continue to use the `access_key` query parameter.
+* Account migration validates account IDs and confines imported files to the requested account directory.
+* The Agent now listens on `127.0.0.1` by default. For remote deployments, configure `--host` explicitly, set `--accesskey`, and use TLS. Serve browser clients from the same origin.
+
+### Other changes since v0.9.0
+
+The bundled Web Console retains its own package version, 0.9.5.
+
  * **Agent cluster** — multi-agent deployment with transparent Cluster proxy; auto-registration, heartbeat, centralized escalation & plugin config; Cluster secret authentication (`CLUSTER_SECRET`)
  * **Plugin system** — pluggable translation (Google / LLM / Anthropic) and AI auto-reply (OpenAI / Anthropic / GLM / DeepSeek / Qwen) with keyword escalation
  * **Web Console** — single-page management UI with: Escalations, Conversations (real-time WebSocket, message status ticks, optimistic send, multi-line input), Plugins (inline JSON editor), Bots (filter, import, scan), Cluster dashboard
