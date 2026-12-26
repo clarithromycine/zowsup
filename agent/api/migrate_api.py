@@ -12,7 +12,6 @@ from __future__ import annotations
 import base64
 import io
 import logging
-import re
 import shutil
 import tarfile
 import tempfile
@@ -21,24 +20,11 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Body
 
+from agent.api.account_paths import checked_account_dir
 from agent.manager.bot_manager import bot_manager
-from conf.constants import SysVar
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/migrate", tags=["migrate"])
-
-
-def _account_dir(bot_id: str) -> Path:
-    # Match account_store's on-disk account names, excluding internal directories.
-    if not re.fullmatch(r"[0-9][0-9_]{0,254}", bot_id):
-        raise HTTPException(400, "Invalid bot_id")
-    root = Path(SysVar.ACCOUNT_PATH).resolve()
-    path = root / bot_id
-    if path.is_symlink() or path.resolve().parent != root:
-        raise HTTPException(400, "Unsafe account path")
-    if path.exists() and not path.is_dir():
-        raise HTTPException(409, "Account path is not a directory")
-    return path
 
 
 def _check_export_member(member: tarfile.TarInfo) -> tarfile.TarInfo:
@@ -70,7 +56,7 @@ def _unpack(tar: tarfile.TarFile, dest: Path, bot_id: str) -> None:
 @router.post("/export")
 async def export_bot(bot_id: str = Body(..., embed=True)):
     """Tar+base64 the bot's account directory. Bot must be stopped first."""
-    account_dir = _account_dir(bot_id)
+    account_dir = checked_account_dir(bot_id)
     if not account_dir.exists():
         raise HTTPException(status_code=404, detail=f"Account directory for '{bot_id}' not found")
 
@@ -106,7 +92,7 @@ async def import_bot(
     tar_b64: str = Body(..., embed=True),
 ):
     """Receive a tar+base64 account directory and extract it."""
-    account_dir = _account_dir(bot_id)
+    account_dir = checked_account_dir(bot_id)
     if account_dir.exists():
         raise HTTPException(status_code=409, detail="Account already exists")
 
@@ -134,7 +120,7 @@ async def import_bot(
 @router.post("/cleanup")
 async def cleanup_bot(bot_id: str = Body(..., embed=True)):
     """Delete a bot's account directory and DB entry. Called after successful migration."""
-    account_dir = _account_dir(bot_id)
+    account_dir = checked_account_dir(bot_id)
 
     # Remove from account store
     from agent.manager.account_store import account_store
