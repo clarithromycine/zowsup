@@ -10,6 +10,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query
 
+from agent.api.account_paths import checked_account_dir
 from agent.manager.bot_manager import bot_manager
 from agent.manager.account_store import account_store
 from agent.schemas import (
@@ -181,8 +182,7 @@ async def delete_bot(bot_id: str):
     """Delete a single bot account: stop it, remove from DB, and delete its
     local data directory. Usable for any status (not just auth_failed)."""
     import shutil
-    from pathlib import Path
-    from conf.constants import SysVar
+    acct_dir = checked_account_dir(bot_id)
 
     # 1. Stop bot if running
     try:
@@ -195,7 +195,6 @@ async def delete_bot(bot_id: str):
 
     # 3. Delete local data directory
     dir_removed = False
-    acct_dir = Path(SysVar.ACCOUNT_PATH) / bot_id
     if acct_dir.exists():
         shutil.rmtree(str(acct_dir))
         dir_removed = True

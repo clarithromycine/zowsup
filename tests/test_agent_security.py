@@ -103,3 +103,57 @@ def test_migration_roundtrip(client, tmp_path):
     if os.name == "posix":
         assert folder.stat().st_mode & 0o777 == 0o700
     account_store.register.assert_called_once_with(folder.name, env="ios")
+
+
+@pytest.fixture
+def stop_bot(monkeypatch):
+    stop = Mock()
+    monkeypatch.setattr(migrate_api.bot_manager, "stop_bot", stop)
+    return stop
+
+
+@pytest.mark.parametrize("name,status", [
+    ("%2e", 400), ("%2e%2e", 400), ("avatars", 400), ("123", 400), ("456", 409),
+])
+def test_delete_rejected_before_side_effects(client, tmp_path, stop_bot, monkeypatch, name, status):
+    (tmp_path / "123").symlink_to(tmp_path, target_is_directory=True)
+    (tmp_path / "456").touch()
+    remove_tree = Mock()
+    monkeypatch.setattr("shutil.rmtree", remove_tree)
+    assert client.delete(f"/api/bot/{name}").status_code == status
+    stop_bot.assert_not_called()
+    account_store.remove.assert_not_called()
+    remove_tree.assert_not_called()
+
+
+@pytest.mark.parametrize("exists", [True, False])
+def test_delete_one_account(client, tmp_path, stop_bot, exists):
+    target = tmp_path / "123_4"
+    if exists:
+        target.mkdir()
+    sibling = tmp_path / "567"
+    sibling.mkdir()
+    account_store.remove.return_value = True
+    response = client.delete("/api/bot/123_4")
+    assert response.json() == {"bot_id": "123_4", "existed": True, "dir_removed": exists}
+    assert not target.exists() and sibling.is_dir()
+    stop_bot.assert_called_once_with("123_4", join_timeout=5.0)
+    account_store.remove.assert_called_once_with("123_4")
+
+
+@pytest.mark.parametrize("mode", ["auto", "list"])
+def test_purge_skips_unsafe_accounts(client, tmp_path, monkeypatch, stop_bot, mode):
+    ids = ["avatars", "123", "456"]
+    rows = [{"bot_id": bid, "status": "auth_failed"} for bid in ids]
+    monkeypatch.setattr(account_store, "list_all", lambda: rows)
+    monkeypatch.setattr(account_store, "get", lambda bid: rows[ids.index(bid)])
+    (tmp_path / "avatars").mkdir()
+    (tmp_path / "123").symlink_to(tmp_path / "avatars", target_is_directory=True)
+    (tmp_path / "456").mkdir()
+    response = client.post("/api/purgebot", json={"mode": mode, "bot_ids": ids})
+    results = response.json()["results"]
+    assert [results[bid]["success"] for bid in ids] == [False, False, True]
+    assert (tmp_path / "avatars").is_dir() and (tmp_path / "123").is_symlink()
+    assert not (tmp_path / "456").exists()
+    stop_bot.assert_called_once_with("456", join_timeout=5.0)
+    account_store.remove.assert_called_once_with("456")

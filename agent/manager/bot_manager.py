@@ -18,6 +18,7 @@ from app.zowbot_values import ZowBotType, ZowBotStatus as BotInternalStatus
 from app.bot_env import BotEnv
 from app.device_env import DeviceEnv
 from app.network_env import NetworkEnv
+from agent.manager.account_paths import account_directory
 from agent.manager.account_store import account_store
 from agent.schemas import BotInfo, BotStatus
 from conf.constants import SysVar
@@ -641,8 +642,9 @@ class BotManager:
 
         Returns a dict mapping bot_id → {"success": bool, "error": str | None}.
         """
-        from pathlib import Path
         import shutil
+
+        results: dict[str, dict] = {}
 
         # Resolve which bot_ids to purge
         if mode == "auto":
@@ -650,12 +652,13 @@ class BotManager:
             target_ids = []
             for row in rows:
                 bid = row["bot_id"]
-                acct_dir = Path(SysVar.ACCOUNT_PATH) / bid
+                try:
+                    acct_dir = account_directory(bid)
+                except (ValueError, NotADirectoryError) as exc:
+                    results[bid] = {"success": False, "error": str(exc)}
+                    continue
                 if row.get("status") == "auth_failed" or (not acct_dir.exists() and row.get("status") != "conflicted"):
                     target_ids.append(bid)
-            if not target_ids:
-                logger.info("purge_accounts(auto): nothing to purge")
-                return {}
         else:
             if not bot_ids:
                 return {}
@@ -670,12 +673,9 @@ class BotManager:
             if skipped:
                 logger.info(f"purge_accounts(list): skipped {skipped} (not auth_failed or not in DB)")
 
-        if not target_ids:
-            return {}
-
-        results: dict[str, dict] = {}
         for bot_id in target_ids:
             try:
+                acct_dir = account_directory(bot_id)
                 errors: list[str] = []
 
                 # 1. Stop bot if running
@@ -688,7 +688,6 @@ class BotManager:
                 account_store.remove(bot_id)
 
                 # 3. Delete local data directory
-                acct_dir = Path(SysVar.ACCOUNT_PATH) / bot_id
                 if acct_dir.exists():
                     shutil.rmtree(acct_dir)
                     logger.info(f"Purged account data directory: {acct_dir}")
