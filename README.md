@@ -5,9 +5,9 @@ zowsup is a python whatsapp-protocol project based on [yowsup](https://github.co
 Since the original yowsup project has not been maintained for a long time, we forked yowsup and some associated projects(axolotl, consonance) and integrated into an All-In-One Project and keep updating with the latest version of WhatsApp.
 
 ```
-- ZOWSUP VERSION : 0.9.1
+- ZOWSUP VERSION : 0.9.2
 
-- UPDATE TIME : 2026-12-25
+- UPDATE TIME : 2026-12-26
 
 - WHATSAPP VERSION : 
     2.26.21.75(Android) 
@@ -28,6 +28,11 @@ Since the original yowsup project has not been maintained for a long time, we fo
 
 ## Discussion Groups
  * telegram:  [zowsup](https://t.me/+au1dTQz7jyU0YjU5)
+
+## What's New 0.9.2
+
+* Agent account deletion and bulk purge now validate the account directory before stopping a bot or removing its database entry. Invalid IDs and symlinked account directories are rejected.
+* Upgrade all Agents, including those already running v0.9.1 with an access key.
 
 ## What's New 0.9.1
 
